@@ -1,0 +1,16 @@
+﻿Ctry,Axis,Disp,Rate
+Hond,Total,Total,29
+Hond,Sex,Boy,32
+Hond,Sex,Girl,25.8
+Hond,Educ,Lower_secondary,28.8
+Hond,Educ,Upper_secondary,4.3
+Hond,Educ,Post_secondary_plus,3.6
+Hond,Region,One,25.1
+Hond,Region,Two,33.2
+Hond,Region,Three,8.8
+Hond,Region,Four,39.9
+Hond,WealthQuintile,Poorest,56.4
+Hond,WealthQuintile,Second,34.9
+Hond,WealthQuintile,Middle,24.3
+Hond,WealthQuintile,Fourth,14.7
+Hond,WealthQuintile,Richest,5.5

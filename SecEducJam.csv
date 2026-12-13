@@ -1,0 +1,16 @@
+﻿Ctry,Axis,Disp,Rate
+Jam,Total,Total,2.5
+Jam,Sex,Boy,5
+Jam,Sex,Girl,0.6
+Jam,Educ,Lower_secondary,5.1
+Jam,Educ,Upper_secondary,4.1
+Jam,Educ,Post_secondary_plus,0.6
+Jam,Region,One,2.5
+Jam,Region,Two,2
+Jam,Region,Three,3.2
+Jam,Region,Four,3.4
+Jam,WealthQuintile,Poorest,7.6
+Jam,WealthQuintile,Second,3.1
+Jam,WealthQuintile,Middle,0.7
+Jam,WealthQuintile,Fourth,1.8
+Jam,WealthQuintile,Richest,0.5

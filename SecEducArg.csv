@@ -1,0 +1,16 @@
+﻿Ctry,Axis,Disp,Rate
+Arg,Total,Total,7.5
+Arg,Sex,Boy,8.5
+Arg,Sex,Girl,6.5
+Arg,Educ,Lower_secondary,8.7
+Arg,Educ,Upper_secondary,4.1
+Arg,Educ,Post_secondary_plus,0.5
+Arg,Region,One,8.4
+Arg,Region,Two,7.4
+Arg,Region,Three,5.4
+Arg,Region,Four,2.2
+Arg,WealthQuintile,Poorest,14.9
+Arg,WealthQuintile,Second,7.8
+Arg,WealthQuintile,Middle,7.9
+Arg,WealthQuintile,Fourth,1.9
+Arg,WealthQuintile,Richest,1.1
