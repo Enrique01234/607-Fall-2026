@@ -1,0 +1,631 @@
+---
+title: "Short-circuits and Hope"
+author: "Enrique Delamonica"
+format: typst
+editor: visual
+---
+
+## Part I: Introduction
+
+For the final project I set out to compare, across countries and time, children’s completion of secondary school in developing countries according to where they live, whether they are boys or girls, and their mothers’ level of education. This analysis would contribute to a larger project of mine about measuring inequality among children across various axes of disparity in Latin American countries.
+
+There is a large data set I intended to use (described in Part II). It includes micro data from child-centered household surveys from, roughly, the last 30 years from over 70 countries.
+
+However, the data need to be extracted and unzipped. This proved to be an insurmountable challenge (a short-circuit) for me, as it is explained below (Part III).
+
+Thus, I tried an alternative route (Part IV). This route also short-circuited.
+
+Consequently, I explored a way to continue with my other objectives (Part V). Besides developing skills to work with this data set, another objective of mine was to learn to loop commands across data files or data frames. My expectation was that once I calculated a particular metric of disparity in one country, I could use a single command to repeat across all the other countries.
+
+Fortunately, I was able to explore how to combine data frames in order to carry out analyse without having to repeat commands over an over again. I did this with a very simple, two-countries example (Part VI).
+
+Finally, once I managed to write code to repeat over many countries, I tackled the eight Latin American countries for which I gathered data about secondary school and estimated the extent of inequality using four axes of disparity (Part VII). A few conclusions and ideas for further work close the exercise (Part VIII).
+
+Before tackling all these issues, a few commands to set up RStudio and a few libraries I use in the exercise.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, error = TRUE)
+```
+
+While "tidyverse", "dplyr", and "ggplot2" are the ones we have been using throughout the semester, there are three additional libraries. I have found "haven" and "ipumsr" while searching how to deal with the IPUMS data. I have learned about "GGally" in Profesor Bryer's class and I use it below for correlation analysis. Most of the rest of the work in the exercise is based on what we have learned from the textbook "R for Data Science (2e)", written by Hadley Wickham, Mine Çetinkaya-Rundel, and Garrett Grolemund, including parts of chapter 26 (on Iterations) which I had not used in the previous assignments.
+
+```{r libraries}
+library(tidyverse)
+library(dplyr)
+library(ggplot2)
+library(haven)
+library(ipumsr)
+library(GGally)
+```
+
+## Part II: Variables and Sources
+
+Regarding variables, there are two changes from my original description of what I planned to do in the assignment. One is that I am using provinces or regions for location instead of the urban/rural differentiation. The main reason for this change is that I thought about the expected higher levels of disparity when there are further elements to disaggregate within an axes of disparity. Thus, I thought it would be more interesting to include one with many items and not just two (like boys/girls which is included).
+
+The other one is the measure of secondary school attainment. Originally, I thought of using primary school completion. However, for most Latin American countries, primary school is almost universal and I suspected I would not pick up many differences across groups of children. According to the State of the World's Children report of 2025 by UNICEF (<https://data.unicef.org/resources/sowc-2025/),> primary completion in Latin America and the Caribbean is 94%.
+
+Moreover, instead of completion, I am using the percentage of children of age to be attending secondary school who are out of school. The reason for this change is that to properly measure completion, I would have to obtain data about young adults (for instance, between 18 and 24 years of age). However, I wanted to stay within the confines of exploring the situation of children (i.e. less than 18 years old). The MICS data sets and reports do provide the information about children of age to be attending secondary school who are out of school.
+
+Additionally, I added a disaggregation based on wealth. MICS usually provides an index of wealth. It is calculated using household ownership of physical assets like a bicycle, a fan, a refrigerator, etc. Usually, the index is used to group households (and the children therein) in quintiles. This is the information I have used in this exercise.
+
+I should also mention that, for Part VI, as a test or pilot for what I wanted to do, I also used birth registration data for two countries. The data are the ones I had used earlier in the semester for one of the assignments.
+
+Given MICS has been mentioned several times, it may be useful to describe it, albeit summarily. MICS stands for Multiple Indicators Cluster Survey (<https://mics.unicef.org/).> UNICEF started a program to support countries interested in using these surveys to gather information about the well-being of children in 1995. Since then, roughly every five years there has been a new round. Moe than 120 countries have carried at least one MICS, most of them have carried out several ones.
+
+Innovations (e.g. in terms of digitalized data collection, follow up phone interviews, additional topical modules, and improvements in questions) have been gradually introduced. Currently, round 7 is being implemented. I have used data from round 6 because in my larger project I want to use the module on subjective well-being of adolescents (e.g. linking it to being out of school, the indicator explored in this exercise) but the module is not included in round 7.
+
+As the MICS are implemented by Statistical Offices, the data cannot be shared publicly. Although the data are properly anonymized, the data belong to the governments. Nevertheless, most of them agree with UNICEF to make the data available. Data sets can be downloaded from the MICS website.
+
+However, in each country there are variations in terms of questions or categories in the answers to the questions. Thus, several years ago, UNICEF started a collaboration with IPUMS, at the University of Minnesota, to harmonize all data sets. IPUMS collects and harmonizes a wide variety of censi and surveys. They make them available publicly to promote comparative research. Some of their data bases are international while other ones are focused on the United States. Most UNICEF data sets are available at: <https://mics.ipums.org/mics/>
+
+## Part III: Working with IPUMS
+
+### III.a My original plan
+
+In MICS, there are different modules (for children, for women, etc). Not only are the data from most of the MICS surveys available in the IPUMS website, the data have been harmonized. I.e. each question and indicators have been given the same code across countries and time. This is the main reason I wanted to (learnt to) use this data set.
+
+Thus, to carry out the estimates, data from these various modules would need to be merged/joint. There are unique identifiers and key identifying variables (such as cluster, household number, and person). I would also need to find data (for a given country and survey round/year) for the child, the child’s mother, and the child’s household across modules. Secondly, I would need to select specific variables in the questionnaires to assess if the child competed primary schooling. Additionally, I would need to merge/join the information selected across modules. Finally, I would need to repeat across all countries with a loop. However, as seen next, several difficulties impeded this plan.
+
+### III.b Reality and first short-circuit
+
+It is not possible to directly download the data from the IPUMS website. Specific countries, MICS survey rounds, modules, and variables need to be requested. Then, the request goes to a queue. Although this process caused a small delay in getting the data, it was not a major problem.
+
+I did receive all the (zipped) files and I was able to download them. I was able to upload them in my GitHub account. From there, supposedly, they could be retrieved. However, the data are in STATA files (I knew this, it was not a surprise).
+
+I Googled "best r package for stata" and found: <https://support.posit.co/hc/en-us/articles/201057987-Quick-list-of-useful-R-packages>
+
+There I found instructions to install and use the library "haven". I tested it with the example and instructions in the website.
+
+```{r}
+path <- system.file("examples", "iris.dta", package = "haven")
+read_dta(path)
+```
+
+It worked nicely, which was encouraging. Then, I tried with my data.
+
+```{r}
+url<- "https://raw.githubusercontent.com/Enrique01234/607-Fall-2026/refs/heads/main/ar2011a_hl.dat"
+```
+
+However, this process did not work. Also, I was not able to see the data in GitHub, not even the raw version.
+
+Obviously, under these circumstances, the command to read the data in STATA from R did not work either.
+
+```{r}
+AR2011<- read_dta(file = url)
+```
+
+The same Google search also provided another link: <https://tidy-survey-r.github.io/tidy-survey-book/index.html>
+
+This is a very interesting and useful source. It offers good explanations about how to handle survey weights and other issues when using survey data. However, the examples are based on the data accompanying the book. I could not find out how to upload data from IPUMS (in spite of an appendix explaining how to use the haven package).
+
+I also found in the same search: <https://tech.popdata.org/Integrating-IPUMS-Data-with-R/.> It has information about the ipumsr package (which I have also downloaded). Still, it did not work. The instructions were for other surveys in IPUMS. I could not find anything about downloading MICS data.
+
+Moreover, as it was the case with the STATA files, GitHub provided the following error message: "(Sorry about that, but we can’t show files that are this big right now.)"
+
+Nevertheless, it seems the issue is the structure of the files (see next section). They seem to require a special procedure. I have even asked a colleague of mine at the office. He said he had never read the files in R, he only uses SPSS. This is what I tried next.
+
+## Part IV: Trying with non-harmonized data, another short-circuit
+
+As mentioned above, non-harmonized data can be retrieved from the MICS website. As I could not work with the IPUMS data, I though I would give this route a try, even if the situation is not ideal.
+
+Again, I was able to download the files (they are in SPSS) and upload them in GitHub.
+
+```{r}
+url<- "https://github.com/Enrique01234/607-Fall-2026/blob/main/Arg_hl.sav"
+```
+
+Then, I tried to use the (very simple) instructions I found at <https://haven.tidyverse.org/reference/read_spss.html>
+
+```{r}
+AR2011<- read_sav(file = url)
+```
+
+However, it did not work either. Probably, as above, the issue are the data, not R being unable to read sav files.
+
+## Part V: Avoiding the short-circuits
+
+Given the impossibility of using the original MICS data, and my desire to also learn to loop through various data set, I used one of the files from early in the semester when I managed to get information about birth registration for two countries. I figured if I can loop through two files, I can then replicate it for additional ones.
+
+## Part VI: Trying to loop using a very simple, two countries example
+
+In this part, I try to explore and learn how to set up commands across countries and files. While most of what I have managed to do is in <https://r4ds.hadley.nz/iteration.html> (chapter 26), I also found some useful information in Datacamp: <https://www.datacamp.com/tutorial/tutorial-on-loops-in-r?utm_cid=19589720821&utm_aid=186331394829&utm_campaign=230119_1-ps-other>~dsa-tofu~all_2-b2c_3-europe_4-prc_5-na_6-na_7-le_8-pdsh-go_9-nb-e_10-na_11-na&utm_loc=1008664-&utm_mtd=-c&utm_kw=&utm_source=google&utm_medium=paid_search&utm_content=ps-other~europe-en~dsa~tofu~tutorial\~r&gad_source=1&gad_campaignid=19589720821&gbraid=0AAAAADQ9WsHJLfVuCt7giYnbn3LopPpSF&gclid=EAIaIQobChMI5JPy4vDNmAMV4JGDBx0gmgq8EAAYAiAAEgLCgPD_BwE
+
+### VI.a Get data from GitHub
+
+The data were already in GitHub, as I had used them before.
+
+```{r}
+url<- "https://raw.githubusercontent.com/Enrique01234/607-Fall-2026/refs/heads/main/Arg%20Jam%20BReg%20simplified.csv"
+```
+
+I created a data frame, called "Allrows",
+
+```{r}
+Allrows<- read_csv(url)
+```
+
+This data frame has information about birth registration for Argentina and Jamaica. Besides the national total percentage of children under five years of age whose birth is registered, the data are disaggregated by boys and grls, the mother's level of education, the location, and wealth quintiles, i.e. four axes of disparity.
+
+### VI.b Warming up, calculating means and other descriptive statistics across countries
+
+The median, the maximum, and the minimum values for all the data combined can be found. Also, the ration between the highest and the lowest value can be calculated.
+
+```{r}
+Allrows|>
+  summarise(median(Rate), max(Rate), min(Rate), R = max(Rate)/min(Rate))
+```
+
+However, this information is not very interesting. It is better to look at it by axis of disparity.
+
+```{r}
+Allrows|>
+  group_by(Axis)|>
+  summarize(median(Rate), max(Rate), min(Rate), R = max(Rate)/min(Rate))
+```
+
+It is also useful to explore the information by country.
+
+```{r}
+Allrows|>
+  group_by(Ctry)|>
+  summarize(median(Rate), max(Rate), min(Rate), R = max(Rate)/min(Rate))
+```
+
+It is even more interesting to combine the grouping by country and by axis of disparity.
+
+```{r}
+Allrows|>
+  group_by(Ctry, Axis)|>
+  summarise(median(Rate), max(Rate), min(Rate), R = max(Rate)/min(Rate))
+```
+
+However, while grouping is discussed by Wickham et al, as a basic way to do iterations (Chapter 26), I wanted to explore how to carry out these calculations when each country is in a different data frame or file.
+
+Thus, I create two data frames (one per country) using the "filter" command.
+
+For Argentina
+
+```{r}
+Argrows<- Allrows|>
+  filter (Ctry == 'Arg')
+```
+
+For Jamaica
+
+```{r}
+Jamrows<- Allrows|>
+  filter (Ctry == 'Jam')
+```
+
+Then, for each country, I group by axis of disparity and obtain the results above.
+
+```{r}
+Argrows|>
+  group_by(Axis)|>
+  summarise(median(Rate), max(Rate), min(Rate), R = max(Rate)/min(Rate))
+```
+
+```{r}
+Jamrows|>
+  group_by(Axis)|>
+  summarise(median(Rate), max(Rate), min(Rate), R = max(Rate)/min(Rate))
+```
+
+### VI.c Avoiding pasting more than twice
+
+However, executing these steps country-by-country is exactly what I wanted to learn to avoid. Additional countries would break the rule of pasting ("never copy and paste more than twice", Wickham et al., chapter 26 section 2).
+
+For the next step, in order to follow the example and instructions in chapter 26, I save both Argrows and Jamrows as CSV files.
+
+```{r}
+write_csv(Argrows, "Argrows.csv")
+```
+
+```{r}
+write_csv(Jamrows, "Jamrows.csv")
+```
+
+However, apologies, I could not save them in GitHub. So I had to upload them there from my hard drive.
+
+The idea is to create a list directly from GitHub.
+
+```{r}
+paths <- list.files(path = "https://github.com/Enrique01234/607-Fall-2026")
+```
+
+```{r}
+paths
+```
+
+Somehow, I could not make a list directly from GitHub. As the two data frames are in the RStudio environment, I could make the list directly in RSTudio. It is called "TwoCtryList".
+
+```{r}
+TwoCtryList<- list(Argrows, Jamrows)
+```
+
+It can esily be seen that the list actually does have both data frames
+
+```{r}
+TwoCtryList[[1]]
+```
+
+```{r}
+TwoCtryList[[2]]
+```
+
+The two lists can be put together in a tibble.
+
+```{r}
+list_rbind(TwoCtryList)
+```
+
+Moreover, they can be combined into one data frame (in this case, called "NewLargeDF").
+
+```{r}
+NewLargeDF<- list_rbind(TwoCtryList)
+```
+
+The data frame could be (wider)pivoted as sometimes it is easier to have each country in a column (even if it is not a tidy data frame).
+
+```{r}
+Pivoted<- NewLargeDF |> 
+  pivot_wider(names_from = Ctry,
+    values_from = Rate  )
+```
+
+```{r}
+Pivoted
+```
+
+It is interesting to notice that both "NewLargeDF" and "Pivoted" have the same number of columns. When (wider)pivoting the column with country names disappears while two new columns appear (when Rate is split into two columns, one for each country). Thus, the total number of columns, in this particular case, stays the same (which at first surprised me and made me think something was not working).
+
+One way Wickham et al. suggest to avoid pasting when making calculations across columns is to use "across()".
+
+```{r}
+Pivoted |> 
+  summarize(across(where(is.numeric), mean))
+```
+
+It can also be used for each group.
+
+```{r}
+Pivoted |> 
+  group_by((Axis))|>
+  summarize(  across(where(is.numeric), mean))
+```
+
+When comparing using "across()" or a data frame like NewLargeDF, which could have been the result of a (long)pivot, Wickham et al. (26.2.7) mention that weights cannot be applied across columns (yet, they say they hope it will be possible in the future).
+
+### VI.d Some results for just two countries
+
+Below I will be using weighted means, so I continue working with the origial data frame where countries are in one column.
+
+```{r}
+Results<- Allrows|>
+  group_by(Ctry, Axis)|>
+  summarise(n(), median(Rate), max(Rate), min(Rate), R = max(Rate)/min(Rate))
+```
+
+```{r}
+Results
+```
+
+These results can be summarized by country. Also, a weighted mean and a weighted geometric mean can be calculated to summarize the level of disparity across axes of disparity.
+
+```{r}
+Results|>
+  group_by(Ctry)|>
+  summarise(mean(R), Wmean = sum(R*(n()/14)), GeometricMean = exp(mean(log(R))) , GeomMeanW1 = prod(R^(n()/14))^(1/14))
+```
+
+The steps used in this part can now be applied to more than two countries. I do so next using the out of school data for the eight Latin American countries with data in Roubd 6 of MICS, as explained above.
+
+## PartVII: Upper Secondary Schooling across Eight Latin American Countries
+
+### VII.a Getting the eight data sets
+
+For each country, I retrieved the data from the actual reports (by hand, in CSV files). All of them are in GitHub and are uploaded one by one. Although this seems repetitive, it is needed as a first step to set up a large data frame with information from all the eight countries.
+
+For Argentina
+
+```{r}
+url<- "https://raw.githubusercontent.com/Enrique01234/607-Fall-2026/refs/heads/main/SecEducArg.csv"
+```
+
+```{r}
+Sec_ed_ARG<- read_csv(file = url, show_col_types = FALSE, progress = FALSE)
+```
+
+For Costa Rica
+
+```{r}
+url<- "https://raw.githubusercontent.com/Enrique01234/607-Fall-2026/refs/heads/main/SecEducCRi.csv"
+```
+
+```{r}
+Sec_ed_CRI<- read_csv(file = url, show_col_types = FALSE, progress = FALSE)
+```
+
+For Dominican Republic
+
+```{r}
+url<- "https://raw.githubusercontent.com/Enrique01234/607-Fall-2026/refs/heads/main/SecEducDomR.csv"
+```
+
+```{r}
+Sec_ed_DOMR<- read_csv(file = url, show_col_types = FALSE, progress = FALSE)
+```
+
+For Guyana
+
+```{r}
+url<- "https://raw.githubusercontent.com/Enrique01234/607-Fall-2026/refs/heads/main/SecEducGuy.csv"
+```
+
+```{r}
+Sec_ed_GUY<- read_csv(file = url, show_col_types = FALSE, progress = FALSE)
+```
+
+For Honduras
+
+```{r}
+url<- "https://raw.githubusercontent.com/Enrique01234/607-Fall-2026/refs/heads/main/SecEducHond.csv"
+```
+
+```{r}
+Sec_ed_HOND<- read_csv(file = url, show_col_types = FALSE, progress = FALSE)
+```
+
+For Jamaica
+
+```{r}
+url<- "https://raw.githubusercontent.com/Enrique01234/607-Fall-2026/refs/heads/main/SecEducJam.csv"
+```
+
+```{r}
+Sec_ed_JAM<- read_csv(file = url, show_col_types = FALSE, progress = FALSE)
+```
+
+For Suriname
+
+```{r}
+url<- "https://raw.githubusercontent.com/Enrique01234/607-Fall-2026/refs/heads/main/SecEducSur.csv"
+```
+
+```{r}
+Sec_ed_SUR<- read_csv(file = url, show_col_types = FALSE, progress = FALSE)
+```
+
+For Trinidad and Tobago
+
+```{r}
+url<- "https://raw.githubusercontent.com/Enrique01234/607-Fall-2026/refs/heads/main/SecEducTnT.csv"
+```
+
+```{r}
+Sec_ed_TnT<- read_csv(file = url, show_col_types = FALSE, progress = FALSE)
+```
+
+The next step, as in the previous section, is to construct a list made of data frames from all eight countries.
+
+```{r}
+SecED<- list(Sec_ed_ARG, Sec_ed_CRI, Sec_ed_DOMR, Sec_ed_GUY, Sec_ed_HOND, Sec_ed_JAM, Sec_ed_SUR, Sec_ed_TnT)
+```
+
+```{r}
+Sec_ed_ALL<- list_rbind(SecED)
+```
+
+Again, as above, the data frame is (wide)pivoted.
+
+```{r}
+Sec_ed_AllPivoted<- Sec_ed_ALL |> 
+  pivot_wider(names_from = Ctry,
+    values_from = Rate  )
+```
+
+```{r}
+Sec_ed_AllPivoted
+```
+
+### VII.b Results for out of school children in eight countries
+
+As it has been done above, results are grouped by the axes of disparity.
+
+```{r}
+Sec_ed_AllPivoted |> 
+  group_by((Axis))|>
+  summarise(n(), median(Rate), max(Rate), min(Rate), R = max(Rate)/min(Rate))
+```
+
+Then, results across all countries and axes of disparity are calculated.
+
+```{r}
+Sec_ed_AllResults<- Sec_ed_ALL|>
+  group_by(Ctry, Axis)|>
+  summarise(n(), median(Rate), max(Rate), min(Rate), R = max(Rate)/min(Rate))
+```
+
+At this stage, it is useful to see these results.
+
+```{r}
+Sec_ed_AllResults
+```
+
+Now, for each country, weighted and unweighted arithmetic and geometric means are calculated.
+
+```{r}
+Sec_ed_AllResults|>
+  group_by(Ctry)|>
+  summarise(mean(R), Wmean = sum(R*(n()/14)), GeometricMean = exp(mean(log(R))) , GeomMeanW1 = prod(R^(n()/14))^(1/14))
+```
+
+These results summarize the extent of inequality across axes of disparity.They are also kept in a new data frame ("Sec_ed_AllGraph") in case they are needed later.
+
+```{r}
+Sec_ed_AllGraph<- Sec_ed_AllResults|>
+  group_by(Ctry)|>
+  summarise(mean(R), Wmean = sum(R*(n()/14)), GeometricMean = exp(mean(log(R))) , GeomMeanW1 = prod(R^(n()/14))^(1/14))
+```
+
+### VII.c Levels and disparities
+
+Before starting the analysis, it is useful to get a sense of the levels, as a percent of children of age to go to secondary school, of out of school children in each country. Thus, the values in the category "Total" are filtered in for each country.
+
+```{r}
+Sec_ed_ALLTotals<- Sec_ed_ALL|>
+  filter(Disp == "Total")
+```
+
+```{r}
+Sec_ed_ALLTotals
+```
+
+These results are shown in Figure 1.
+
+```{r Graph totals}
+Sec_ed_ALLTotals|>
+  ggplot(aes(Ctry, Rate))+
+ geom_col()+
+  labs(title = "Fig. 1: Percentage of Children Out of Secondary School in 8 Latin American Countries")
+```
+
+The huge disparities in out of school children across countries can be observed.
+
+A new data frame ("Sec_ed_AllGraphPivoted") is created to generate a figure summarizing thee results across countries and metrics of disparity.
+
+```{r}
+Sec_ed_AllGraphPivoted <- Sec_ed_AllGraph|>
+  pivot_longer(cols = contains("mean"),
+    names_to = "Disparity_Metric", 
+    values_to = "Value")
+```
+
+```{r}
+Sec_ed_AllGraphPivoted
+```
+
+Next, the extent of disparities, as summarizd by various means above, can be presented (Figure 2).
+
+```{r Graph disparities separate scatter plots}
+ggplot(data=Sec_ed_AllGraphPivoted, aes(x = Ctry, y = Value))+
+ geom_col()+
+ facet_wrap(vars(Disparity_Metric))+
+  labs(title = "Fig. 2: Secondary School Disparities in 8 Latin American Countries")
+```
+
+Interestingly, the geometric means of inequity across axes of disparities are lower than arithmetic means. This is puzzling. Looking at the arithmetic means, Argentina, Jamaica, and Trinidad and Tobago show the largest inequality across the axes of disparity.
+
+### VII.d A Simple Correlations Exercise
+
+First, the correlation among the various metrics of disparity (mean, weighted mean, etc.) can be estimated and shown using ggpairs (Figure 3).
+
+```{r}
+Sec_ed_AllGraph |>
+  select(!"Ctry") |>
+  ggpairs()+
+  labs(title = "Fig. 3: Percentage of Children Out of Secondary School in 8 Latin American Countries")
+```
+
+Secondly, as they are all highly correlated, only two of them (the weighted mean and the weighted geometric mean) are used to test if the level of national rate of out of school children is correlated to disparities.
+
+In order to easily carry out this exercise, a new data frame with columns for the Rate and the two metrics of disparities is created. In "Sec_ed_AllGraphMeans", only the weighted mean (Wmean) and the weighted geometric mean (GeomMeanW1) are kept.
+
+```{r}
+Sec_ed_AllGraphMeans <- Sec_ed_AllGraphPivoted|>
+    filter (Disparity_Metric == "Wmean" | Disparity_Metric == "GeomMeanW1")
+```
+
+As these two metrics are in one column, the data frame is pivoted which results in two different columns.
+
+```{r}
+Sec_ed_AllGraphMeansWider<- Sec_ed_AllGraphMeans |> 
+  pivot_wider(names_from = Disparity_Metric,
+    values_from = Value)
+```
+
+```{r}
+Sec_ed_aCorrel <-Sec_ed_AllGraphMeansWider
+```
+
+This step allows for a left join with "Sec_ed_ALLTotals", the data frame where the total national rates of out of school children can be found by country.
+
+```{r}
+Sec_ed_aCorrel <-Sec_ed_aCorrel|>
+  left_join(Sec_ed_ALLTotals)
+```
+
+Thirdly, with this data frame, a visual exploration of the correlation between rates of out of school children and disparity can be carried out. This is done in two separate Figures (Figures 4a and 4b).
+
+```{r}
+Sec_ed_aCorrel |> 
+    ggplot(aes(Rate, Wmean))+
+ geom_point()+
+  xlim(0,30) + ylim(0,15)+
+     labs(title = "Fig. 4a: Lack of Correlation between Rate and Weighted Average")
+```
+
+```{r}
+Sec_ed_aCorrel |> 
+    ggplot(aes(Rate, GeomMeanW1))+
+ geom_point()+
+  xlim(0,30) + ylim(0,15)+
+  labs(title = "Fig. 4b: Lack of Correlation between Rate and Weighted Geometric Average")
+```
+
+In theory, when all children are out of school, there would be no disparities (along any axis of disparity). Similarly, when no children are out of school, there would be no disparities either. Disparities are higher in the middle of coverage. The relation is an inverted U shape.
+
+Clearly, this is not the pattern observed here. It has to be kept in mind there are few observations. Also, no observations is higher than 30%. Thus, Figures 4a and 4b could be observations in the upward-sloping part of the inverted U shaped curve.
+
+However, Figure 4a shows observations in the opposite direction! And in Figure 4b there is no upward or downward sloping effect.
+
+In spite of these puzzling results, it may be worthwhile to calculate correlation coefficients and test if they are statistically different from zero.
+
+I have searched fo "spearman correlation r studio" in Google where I found: "[https://whitlockschluter3e.zoology.ubc.ca/Tutorials%20using%20R/R_tutorial_Correlation_Regression.html".](https://whitlockschluter3e.zoology.ubc.ca/Tutorials%20using%20R/R_tutorial_Correlation_Regression.html".) The code for the following calculations and tests are from that webpage.
+
+The simple correlations between the percentage of children out of school and the two disparity metrics can be calculated with:
+
+```{r}
+cor(Sec_ed_aCorrel$Rate, Sec_ed_aCorrel$Wmean)
+```
+
+```{r}
+cor(Sec_ed_aCorrel$Rate, Sec_ed_aCorrel$GeomMeanW1)
+```
+
+Testing if they are different from zero can be done with:
+
+```{r}
+cor.test(Sec_ed_aCorrel$Rate, Sec_ed_aCorrel$Wmean)
+```
+
+```{r}
+cor.test(Sec_ed_aCorrel$Rate, Sec_ed_aCorrel$GeomMeanW1)
+```
+
+In both cases, the confidence intervals include zero, indicating the estimate is not statistically different from zero.
+
+However, without further instructions, R calculates Pearson's correlation coefficient ("product-moment correlation"). Given the expected non-linearity, a more appropriate coefficient could be Spearman's rank correlation coefficient.
+
+Spearman's rank correlations between the percentage of children out of school and the two disparity metrics can be calculated (including the statistical test of significance) with:
+
+```{r}
+cor.test(Sec_ed_aCorrel$Rate, Sec_ed_aCorrel$Wmean, method = "spearman")
+```
+
+```{r}
+cor.test(Sec_ed_aCorrel$Rate, Sec_ed_aCorrel$GeomMeanW1, method = "spearman")
+```
+
+Again, no statistically significant correlation is found between the percentage of children out of school and the two disparity metrics used in these tests. It has to be remembered that all four summary measures of disparity used in this exercise are highly correlated so this conclusions can be extended to the other metrics of disparity too.
+
+## Conclusions and (Hopeful) Next Steps
+
+One important conclusion, for me a bit unexpected, is the practical recommendation that to work across countries (to "loop"), the best approach is to merge the data files in a big data file. Still, the work across files (in this case CSV files, but hopefully in the future STATA ones) is needed.
+
+From a more substantive point of view, these results corroborate the existence of huge disparity within and across countries in child well-being: in this case regarding secondary school attendance in Latin America. More importantly, it has been quantified, with Argentina, Jamaica, and Trinidad and Tobago having largest internal disparities.
+
+In terms of next steps, obviously, I still need to learn to deal with IPUMS micro data, in particular to "open" the STATA files. I am hopeful that, once opened, what I have done here could rather easily by reproduced.
+
+Finally, there is the issue of sample weights in surveys. I know if I were to use the micro data, in order to obtain representative values, they would have to be used.
